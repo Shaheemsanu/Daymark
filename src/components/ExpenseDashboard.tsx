@@ -149,6 +149,7 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
   // Tab switcher state for Analytics & Ledger (default to Transaction Ledger as first tab)
   const [activeTab, setActiveTab] = useState<'ledger' | 'classification' | 'category' | 'velocity' | 'account_report'>('ledger');
   const [showLoans, setShowLoans] = useState(false);
+  const [expandedAccounts, setExpandedAccounts] = useState<Record<'expense' | 'savings' | 'cash', boolean>>({ expense: false, savings: false, cash: false });
   const [ledgerInstallments, setLedgerInstallments] = useState<InstallmentAssignment[]>([]);
   const [ledgerLoans, setLedgerLoans] = useState<Receivable[]>([]);
   useEffect(() => {
@@ -335,6 +336,11 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
     return snapshotExpenses.filter(e => e.account === 'cash');
   }, [snapshotExpenses]);
 
+  const overviewTransactions = useMemo(() => snapshotExpenses.filter(e => {
+    const account = e.account || 'expense';
+    return account === 'expense' || (account === 'cash' && accountVisibility.cash) || (account === 'savings' && accountVisibility.savings);
+  }), [snapshotExpenses, accountVisibility.cash, accountVisibility.savings]);
+
   // Savings Account Stats
   const savingsIncomeTotal = useMemo(() => {
     return savingsTransactions.filter(e => e.type === 'income' && !e.isTransfer).reduce((sum, e) => sum + e.amount, 0);
@@ -378,55 +384,55 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
 
   // Daily, Weekly, Monthly Spends specifically for Expense Account
   const dailyExpenseSpend = useMemo(() => {
-    return expenseAccTransactions
+    return overviewTransactions
       .filter(e => e.date === referenceDateIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e))
       .reduce((sum, e) => sum + e.amount, 0);
-  }, [expenseAccTransactions, referenceDateIso]);
+  }, [overviewTransactions, referenceDateIso]);
 
   const weeklyExpenseSpend = useMemo(() => {
     const weekStart = reportWeekStart(referenceDateIso);
-    return expenseAccTransactions
+    return overviewTransactions
       .filter(e => e.date >= weekStart && e.date <= referenceDateIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e))
       .reduce((sum, e) => sum + e.amount, 0);
-  }, [expenseAccTransactions, referenceDateIso]);
+  }, [overviewTransactions, referenceDateIso]);
 
   const previousDayExpenseSpend = useMemo(() => {
     const previousDay = new Date(`${referenceDateIso}T00:00:00`);
     previousDay.setDate(previousDay.getDate() - 1);
     const previousDayIso = formatDate(previousDay);
-    return expenseAccTransactions
+    return overviewTransactions
       .filter(e => e.date === previousDayIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e))
       .reduce((sum, e) => sum + e.amount, 0);
-  }, [expenseAccTransactions, referenceDateIso]);
+  }, [overviewTransactions, referenceDateIso]);
 
   const previousWeekExpenseSpend = useMemo(() => {
     const startIso = shiftReportDate(reportWeekStart(referenceDateIso), -7);
     const endIso = shiftReportDate(reportWeekStart(referenceDateIso), -1);
-    return expenseAccTransactions
+    return overviewTransactions
       .filter(e => e.date >= startIso && e.date <= endIso && e.date <= referenceDateIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e))
       .reduce((sum, e) => sum + e.amount, 0);
-  }, [expenseAccTransactions, referenceDateIso]);
+  }, [overviewTransactions, referenceDateIso]);
 
   const monthlyExpenseSpend = useMemo(() => {
-    return expenseAccTransactions
+    return overviewTransactions
       .filter(e => {
         const eDate = new Date(e.date + 'T00:00:00');
         return eDate.getFullYear() === currentYear && eDate.getMonth() === currentMonth && e.date <= referenceDateIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e);
       })
       .reduce((sum, e) => sum + e.amount, 0);
-  }, [expenseAccTransactions, currentYear, currentMonth, referenceDateIso]);
+  }, [overviewTransactions, currentYear, currentMonth, referenceDateIso]);
 
   const previousMonthExpenseSpend = useMemo(() => {
     const previousMonthDate = new Date(currentYear, currentMonth - 1, 1);
     const previousYear = previousMonthDate.getFullYear();
     const previousMonth = previousMonthDate.getMonth();
-    return expenseAccTransactions
+    return overviewTransactions
       .filter(e => {
         const eDate = new Date(`${e.date}T00:00:00`);
         return eDate.getFullYear() === previousYear && eDate.getMonth() === previousMonth && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e);
       })
       .reduce((sum, e) => sum + e.amount, 0);
-  }, [expenseAccTransactions, currentYear, currentMonth, referenceDateIso]);
+  }, [overviewTransactions, currentYear, currentMonth, referenceDateIso]);
 
   const weeklyDailyTargetBalance = useMemo(() => {
     const today = new Date(`${referenceDateIso}T00:00:00`);
@@ -436,14 +442,14 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
       const day = new Date(today);
       day.setDate(today.getDate() - daysAgo);
       const dayIso = formatDate(day);
-      const transactions = expenseAccTransactions
+      const transactions = overviewTransactions
         .filter(e => e.date === dayIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e));
       if (transactions.length === 0) continue;
       const spend = transactions.reduce((sum, e) => sum + e.amount, 0);
       total += spend - dailyTarget;
     }
     return total;
-  }, [expenseAccTransactions, referenceDateIso, budget.dailyBudget]);
+  }, [overviewTransactions, referenceDateIso, budget.dailyBudget]);
 
   const fourWeekTargetBalance = useMemo(() => {
     const currentWeekStart = new Date(`${referenceDateIso}T00:00:00`);
@@ -457,20 +463,20 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
       end.setDate(end.getDate() + 6);
       const startIso = formatDate(start);
       const endIso = formatDate(end);
-      const transactions = expenseAccTransactions
+      const transactions = overviewTransactions
         .filter(e => e.date >= startIso && e.date <= endIso && e.date <= referenceDateIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e));
       if (transactions.length === 0) continue;
       const spend = transactions.reduce((sum, e) => sum + e.amount, 0);
       total += spend - weeklyTarget;
     }
     return total;
-  }, [expenseAccTransactions, referenceDateIso, budget.weeklyBudget]);
+  }, [overviewTransactions, referenceDateIso, budget.weeklyBudget]);
 
   const twelveMonthTargetBalance = useMemo(() => {
     let total = 0;
     for (let monthOffset = 0; monthOffset < 12; monthOffset += 1) {
       const month = new Date(currentYear, currentMonth - monthOffset, 1);
-      const transactions = expenseAccTransactions
+      const transactions = overviewTransactions
         .filter(e => {
           const date = new Date(`${e.date}T00:00:00`);
           return date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth() && e.date <= referenceDateIso && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e);
@@ -480,7 +486,7 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
       total += spend - monthlyBudget;
     }
     return total;
-  }, [expenseAccTransactions, currentYear, currentMonth, monthlyBudget, referenceDateIso]);
+  }, [overviewTransactions, currentYear, currentMonth, monthlyBudget, referenceDateIso]);
 
   const renderTargetSummary = (target: number, spend: number, tone: 'rose' | 'amber' | 'indigo') => {
     const remaining = target - spend;
@@ -804,7 +810,7 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
   };
 
   const handleFilterDailySpend = () => {
-    setHistoryAccountFilter('expense');
+    setHistoryAccountFilter('all');
     setHistoryTypeFilter('outflow');
     setHistoryTimeframe('custom');
     setHistoryStartDate(referenceDateIso);
@@ -816,7 +822,7 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
   };
 
   const handleFilterWeeklySpend = () => {
-    setHistoryAccountFilter('expense');
+    setHistoryAccountFilter('all');
     setHistoryTypeFilter('outflow');
     setHistoryTimeframe('custom');
     setHistoryStartDate(reportWeekStart(referenceDateIso));
@@ -828,7 +834,7 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
   };
 
   const handleFilterMonthlySpend = () => {
-    setHistoryAccountFilter('expense');
+    setHistoryAccountFilter('all');
     setHistoryTypeFilter('outflow');
     setHistoryTimeframe('custom');
     setHistoryStartDate(formatDate(new Date(currentYear, currentMonth, 1)));
@@ -858,6 +864,40 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
     setHistorySearch('');
     scrollToLedger();
   };
+
+  const renderAccountSpending = (account: 'expense' | 'savings' | 'cash', transactions: Expense[]) => {
+    const monthStart = `${referenceDateIso.slice(0, 7)}-01`;
+    const weekStart = reportWeekStart(referenceDateIso);
+    const periods = [
+      { label: 'Daily Spend', start: referenceDateIso, previousStart: shiftReportDate(referenceDateIso, -1), previousEnd: shiftReportDate(referenceDateIso, -1), previousLabel: 'Previous day', color: 'text-rose-600 dark:text-rose-400' },
+      { label: 'Weekly Spend', start: weekStart, previousStart: shiftReportDate(weekStart, -7), previousEnd: shiftReportDate(weekStart, -1), previousLabel: 'Previous week', color: 'text-amber-600 dark:text-amber-400' },
+      { label: 'Monthly Spend', start: monthStart, previousStart: formatDate(new Date(currentYear, currentMonth - 1, 1)), previousEnd: shiftReportDate(monthStart, -1), previousLabel: 'Previous month', color: 'text-indigo-600 dark:text-indigo-400' },
+    ];
+    const spend = (start: string, end: string) => transactions
+      .filter(e => e.date >= start && e.date <= end && e.type !== 'income' && !e.isTransfer && !isLoanMovement(e))
+      .reduce((sum, e) => sum + e.amount, 0);
+    return <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 text-center">
+      {periods.map(period => <button key={period.label} type="button" onClick={e => {
+        e.stopPropagation();
+        setHistoryAccountFilter(account);
+        setHistoryTypeFilter('outflow');
+        setHistoryTimeframe('custom');
+        setHistoryStartDate(period.start);
+        setHistoryEndDate(referenceDateIso);
+        setHistoryCategory('all');
+        setHistoryPayment('all');
+        setHistorySearch('');
+        scrollToLedger();
+      }} className="rounded-2xl border border-slate-200/80 bg-gradient-to-b from-white to-slate-50 p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-slate-400 dark:border-slate-800 dark:from-slate-800/80 dark:to-slate-900 cursor-pointer">
+        <span className="text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300 block mb-1.5">{period.label}</span>
+        <span className={`text-xl sm:text-2xl font-extrabold font-mono tabular-nums tracking-tight ${period.color}`}>{formatCurrency(spend(period.start, referenceDateIso), currencySymbol)}</span>
+        <span className="text-[10px] text-slate-400 block mt-0.5">{period.label === 'Daily Spend' ? (referenceDateIso === formatDate(new Date()) ? 'Today' : formatDisplayDate(referenceDateIso)) : `${formatDisplayDate(period.start)} – ${formatDisplayDate(referenceDateIso)}`}</span>
+        <span className="inline-block mt-2 rounded-full border border-slate-200 dark:border-slate-700 px-3 py-1 text-[10px] text-slate-600 dark:text-slate-300">{period.previousLabel}: {formatCurrency(spend(period.previousStart, period.previousEnd), currencySymbol)}</span>
+      </button>)}
+    </div>;
+  };
+
+  const accountDetailsToggle = (account: 'expense' | 'savings' | 'cash') => <button type="button" aria-label={`${expandedAccounts[account] ? 'Hide' : 'Show'} ${account} account details`} aria-expanded={expandedAccounts[account]} aria-controls={`account-details-${account}`} onClick={e => { e.stopPropagation(); setExpandedAccounts(current => ({ ...current, [account]: !current[account] })); }} className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">{expandedAccounts[account] ? 'Hide' : 'Show'} details</button>;
 
   // Open Add Modal
   const handleOpenAdd = () => {
@@ -1184,12 +1224,12 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
         </div>
 
         {/* Overview Cards matching exact User specifications */}
-        <div className="space-y-6 pt-6">
+        <div className="space-y-3 pt-6">
           {/* Card 1: Expense Account Focus (Hero Card showing Daily, Weekly, Monthly Spends) */}
           <div 
-            onClick={handleFilterExpenseAccount}
+            onClick={() => { setHistoryAccountFilter('all'); setHistoryTypeFilter('all'); setHistoryToAllDates(); setHistoryCategory('all'); setHistoryPayment('all'); setHistorySearch(''); scrollToLedger(); }}
             className="p-5 sm:p-8 rounded-3xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden flex flex-col justify-between cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-all group"
-            title="Click to view all Expense Account transactions"
+            title="Click to view transactions from all available accounts"
           >
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -1199,17 +1239,17 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
                   </span>
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      Expense Account
+                      {accountVisibility.cash || accountVisibility.savings ? 'All Accounts' : 'Expense Account'}
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Daily execution &amp; personal spends
+                      {accountVisibility.cash || accountVisibility.savings ? 'Combined spending and balances' : 'Spending and balance'}
                     </p>
                   </div>
                 </div>
                 <div className="text-left sm:text-right">
                   <span className="text-[10px] text-slate-400 uppercase font-semibold block">Available Balance</span>
                   <span className="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 dark:text-slate-100 tabular-nums">
-                    {formatCurrency(expenseAccCurrentBalance, currencySymbol)}
+                    {formatCurrency(expenseAccCurrentBalance + (accountVisibility.savings ? savingsCurrentBalance : 0) + (accountVisibility.cash ? cashCurrentBalance : 0), currencySymbol)}
                   </span>
                 </div>
               </div>
@@ -1269,108 +1309,26 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-              {accountVisibility.savings && <span>Transfers Received from Savings: <strong className="font-mono text-slate-800 dark:text-slate-200">+{formatCurrency(savingsTransferredOutTotal, currencySymbol)}</strong></span>}
-              <button
-                onClick={(e) => { e.stopPropagation(); handleOpenAdd(); }}
-                className="hidden sm:inline-block text-rose-600 dark:text-rose-400 font-semibold hover:underline cursor-pointer"
-              >
-                + Log Expense
-              </button>
-            </div>
+
           </div>
 
-          {/* Cards 2 & 3: Savings Account & Cash in Hand */}
-          {(accountVisibility.savings || accountVisibility.cash) && <div className={`grid grid-cols-1 ${accountVisibility.savings && accountVisibility.cash ? 'md:grid-cols-2' : ''} gap-6`}>
-            {/* Card 2: Savings Account Focus */}
-            {accountVisibility.savings && <div 
-              onClick={handleFilterSavingsAccount}
-              className="p-6 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between cursor-pointer hover:border-emerald-500 dark:hover:border-emerald-500 transition-all"
-              title="Click to view Savings Account transactions"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                      🏦
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        Savings Account
-                      </h3>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Income &amp; main reserve</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-2">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 block">Current Savings Balance</span>
-                  <div className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight tabular-nums mt-0.5">
-                    {formatCurrency(savingsCurrentBalance, currencySymbol)}
-                  </div>
-                </div>
+          {(accountVisibility.cash || accountVisibility.savings) && <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/90 dark:border-slate-800 dark:bg-slate-900/90 divide-y divide-slate-100 dark:divide-slate-800">
+            {([
+              { account: 'expense' as const, label: 'Expense Account', balance: expenseAccCurrentBalance, transactions: expenseAccTransactions, onView: handleFilterExpenseAccount, color: 'bg-blue-500', detail: accountVisibility.savings ? <>Transfers received from Savings: <strong>{formatCurrency(savingsTransferredOutTotal, currencySymbol)}</strong></> : null },
+              ...(accountVisibility.savings ? [{ account: 'savings' as const, label: 'Savings Account', balance: savingsCurrentBalance, transactions: savingsTransactions, onView: handleFilterSavingsAccount, color: 'bg-emerald-500', detail: <>Transferred: <strong>{formatCurrency(savingsTransferredOutTotal, currencySymbol)}</strong> ? Income: <strong>{formatCurrency(savingsIncomeTotal, currencySymbol)}</strong></> }] : []),
+              ...(accountVisibility.cash ? [{ account: 'cash' as const, label: 'Cash in Hand', balance: cashCurrentBalance, transactions: cashTransactions, onView: handleFilterCashAccount, color: 'bg-amber-500', detail: <>Spent: <strong>{formatCurrency(cashOutflowTotal, currencySymbol)}</strong> ? Added: <strong>{formatCurrency(cashIncomeTotal, currencySymbol)}</strong></> }] : []),
+            ]).map(item => <section key={item.account} className="px-3 py-2.5 sm:px-4">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${item.color}`} aria-hidden="true" />
+                <button type="button" onClick={item.onView} className="min-w-0 flex-1 text-left text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 hover:text-blue-500 cursor-pointer">{item.label}</button>
+                <span className="text-sm font-bold font-mono tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.balance, currencySymbol)}</span>
+                {accountDetailsToggle(item.account)}
               </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-700 dark:text-slate-300">
-                  <span>Cash Gone / Transferred:</span>
-                  <strong className="font-mono text-amber-600 dark:text-amber-400">
-                    {formatCurrency(savingsTransferredOutTotal, currencySymbol)}
-                  </strong>
-                </div>
-                <div className="flex justify-between text-slate-500 text-[11px]">
-                  <span>Total Income Inflows:</span>
-                  <strong className="font-mono text-emerald-600 dark:text-emerald-400">
-                    +{formatCurrency(savingsIncomeTotal, currencySymbol)}
-                  </strong>
-                </div>
-              </div>
-            </div>}
-
-            {/* Card 3: Cash in Hand Focus */}
-            {accountVisibility.cash && <div 
-              onClick={handleFilterCashAccount}
-              className="p-6 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between cursor-pointer hover:border-amber-500 dark:hover:border-amber-500 transition-all"
-              title="Click to view Cash in Hand transactions"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 font-bold text-xs">
-                      💵
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        Cash in Hand
-                      </h3>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Physical cash &amp; wallet</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-2">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 block">Current Cash Balance</span>
-                  <div className="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400 tracking-tight tabular-nums mt-0.5">
-                    {formatCurrency(cashCurrentBalance, currencySymbol)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-700 dark:text-slate-300">
-                  <span>Cash Spent / Gone:</span>
-                  <strong className="font-mono text-rose-600 dark:text-rose-400">
-                    {formatCurrency(cashOutflowTotal, currencySymbol)}
-                  </strong>
-                </div>
-                <div className="flex justify-between text-slate-500 text-[11px]">
-                  <span>Total Cash Added:</span>
-                  <strong className="font-mono text-amber-600 dark:text-amber-400">
-                    +{formatCurrency(cashIncomeTotal, currencySymbol)}
-                  </strong>
-                </div>
-              </div>
-            </div>}
+              {expandedAccounts[item.account] && <div id={`account-details-${item.account}`}>
+                {renderAccountSpending(item.account, item.transactions)}
+                {item.detail && <div className="pt-3 text-xs text-slate-500 dark:text-slate-400">{item.detail}</div>}
+              </div>}
+            </section>)}
           </div>}
         </div>
       </div>
@@ -2068,7 +2026,7 @@ export const ExpenseDashboard: React.FC<ExpenseDashboardProps> = ({
       {loanEditBlocked && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"><div role="dialog" aria-modal="true" aria-labelledby="loan-edit-blocked-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"><h3 id="loan-edit-blocked-title" className="text-base font-bold text-slate-900 dark:text-slate-100">Edit loan transaction</h3><p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">Loan transactions cannot be edited separately from their loan record. Go to Payables &amp; Receivables, find the loan record, and edit it or use Payment history to edit a repayment.</p><div className="mt-5 flex justify-end"><button type="button" autoFocus onClick={() => setLoanEditBlocked(false)} className="min-h-10 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700">Close</button></div></div></div>}
       {(isAddModalOpen || editingExpense) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="flex max-h -[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="shrink-0 px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2">

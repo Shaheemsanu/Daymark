@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { ExpenseDashboard } from '../components/ExpenseDashboard';
@@ -18,7 +18,7 @@ afterEach(() => {
 
 const budget: BudgetConfig = {
   dailyBudget: 1000, weeklyBudget: 7000, monthlyBudget: 30000,
-  currency: '₹', categoryBudgets: {},
+  currency: 'â‚¹', categoryBudgets: {},
 };
 
 const props = {
@@ -38,12 +38,12 @@ describe('Cumulative expense target balances', () => {
       transaction('2026-11-22', 2500), transaction('2026-11-23', 660), transaction('2026-11-27', 200),
       transaction('2026-10-27', 100), transaction('2026-10-28', 900),
     ]} />);
-    expect(screen.getByText('Weekly Spend').nextElementSibling?.textContent).toContain('860.00');
-    expect(screen.getByText('Monthly Spend').nextElementSibling?.textContent).toContain('3,360.00');
-    expect(screen.getByText(/Previous week:/).textContent).toContain('2,500.00');
-    expect(screen.getByText(/Previous month:/).textContent).toContain('1,000.00');
+    expect(screen.getAllByText('Weekly Spend')[0].nextElementSibling?.textContent).toContain('860.00');
+    expect(screen.getAllByText('Monthly Spend')[0].nextElementSibling?.textContent).toContain('3,360.00');
+    expect(screen.getAllByText(/Previous week:/)[0].textContent).toContain('2,500.00');
+    expect(screen.getAllByText(/Previous month:/)[0].textContent).toContain('1,000.00');
     document.getElementById('transaction-ledger-section')!.scrollIntoView = vi.fn();
-    fireEvent.click(screen.getByText('Weekly Spend'));
+    fireEvent.click(screen.getAllByText('Weekly Spend')[0]);
     vi.advanceTimersByTime(50);
     expect(screen.getAllByText('2026-11-23').length).toBeGreaterThan(0);
     expect(screen.queryAllByText('2026-11-22')).toHaveLength(0);
@@ -72,7 +72,7 @@ describe('Cumulative expense target balances', () => {
     open();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Copy' }));
     await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('status').textContent).toBe('Transaction details copied.'));
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('-₹ 120.00'));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('-â‚¹ 120.00'));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Lunch with colleagues.'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
     open();
@@ -99,7 +99,7 @@ describe('Cumulative expense target balances', () => {
       fireEvent.click(button);
       const details = within(screen.getByRole('dialog', { name: 'Transaction details' }));
       expect(details.getByText(notes).classList.contains('line-clamp-2')).toBe(false);
-      expect(details.getByText('+₹ 320.00')).toBeTruthy();
+      expect(details.getByText('+â‚¹ 320.00')).toBeTruthy();
       expect(details.getByText('16-11-2026')).toBeTruthy();
       expect(details.getByText('Bank Transfer')).toBeTruthy();
       fireEvent.click(details.getByRole('button', { name: 'Close transaction details' }));
@@ -124,35 +124,57 @@ describe('Cumulative expense target balances', () => {
       transaction('Future expense', '2026-11-17', 900),
     ];
     const view = render(<ExpenseDashboard {...props} expenses={expenses} initialDate="2026-11-16" />);
-    const spend = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
-    const balance = () => screen.getByText('Available Balance').nextElementSibling?.textContent?.trim();
-    expect(spend('Daily Spend')).toBe('₹ 300.00');
-    expect(balance()).toBe('₹ 4,400.00');
+    const spend = (label: string) => screen.getAllByText(label)[0].nextElementSibling?.textContent;
+    const balance = () => screen.getAllByText('Available Balance')[0].nextElementSibling?.textContent?.trim();
+    expect(spend('Daily Spend')).toBe('â‚¹ 300.00');
+    expect(balance()).toBe('â‚¹ 4,400.00');
 
     view.rerender(<ExpenseDashboard {...props} expenses={expenses} initialDate="2026-01-01" />);
-    expect(spend('Daily Spend')).toBe('₹ 200.00');
-    expect(spend('Weekly Spend')).toBe('₹ 300.00');
-    expect(spend('Monthly Spend')).toBe('₹ 200.00');
-    expect(balance()).toBe('₹ 4,700.00');
-    expect(screen.getByText('7-day balance').parentElement?.textContent).toContain('₹ 1,700.00 Saved');
+    expect(spend('Daily Spend')).toBe('â‚¹ 200.00');
+    expect(spend('Weekly Spend')).toBe('â‚¹ 300.00');
+    expect(spend('Monthly Spend')).toBe('â‚¹ 200.00');
+    expect(balance()).toBe('â‚¹ 4,700.00');
+    expect(screen.getByText('7-day balance').parentElement?.textContent).toContain('â‚¹ 1,700.00 Saved');
     expect(screen.queryAllByText('November expense')).toHaveLength(0);
     expect(screen.getAllByText('January expense').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByText('Daily Spend'));
+    fireEvent.click(screen.getAllByText('Daily Spend')[0]);
     expect(screen.getAllByText('January expense').length).toBeGreaterThan(0);
     expect(screen.queryAllByText('December expense')).toHaveLength(0);
 
     view.rerender(<ExpenseDashboard {...props} expenses={expenses} initialDate="2025-12-31" />);
-    expect(spend('Daily Spend')).toBe('₹ 100.00');
-    expect(spend('Weekly Spend')).toBe('₹ 100.00');
-    expect(spend('Monthly Spend')).toBe('₹ 100.00');
-    expect(balance()).toBe('₹ 4,900.00');
+    expect(spend('Daily Spend')).toBe('â‚¹ 100.00');
+    expect(spend('Weekly Spend')).toBe('â‚¹ 100.00');
+    expect(spend('Monthly Spend')).toBe('â‚¹ 100.00');
+    expect(balance()).toBe('â‚¹ 4,900.00');
 
     view.rerender(<ExpenseDashboard {...props} expenses={expenses} initialDate="2025-11-01" />);
-    expect(spend('Daily Spend')).toBe('₹ 0.00');
-    expect(spend('Weekly Spend')).toBe('₹ 0.00');
-    expect(spend('Monthly Spend')).toBe('₹ 0.00');
-    expect(balance()).toBe('₹ 0.00');
+    expect(spend('Daily Spend')).toBe('â‚¹ 0.00');
+    expect(spend('Weekly Spend')).toBe('â‚¹ 0.00');
+    expect(spend('Monthly Spend')).toBe('â‚¹ 0.00');
+    expect(balance()).toBe('â‚¹ 0.00');
+  });
+
+  it('shows a single account overview without a duplicate account row', () => {
+    const view = render(<ExpenseDashboard {...props} expenses={[]} accountVisibility={{ cash: false, savings: false }} />);
+    expect(screen.getByText('Expense Account')).toBeInTheDocument();
+    expect(screen.getByText('Spending and balance')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show expense account details' })).toBeNull();
+    view.rerender(<ExpenseDashboard {...props} expenses={[]} accountVisibility={{ cash: true, savings: false }} />);
+    expect(screen.getByRole('heading', { name: 'All Accounts' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show expense account details' })).toBeInTheDocument();
+  });
+
+  it('combines enabled accounts for spending targets and balance', () => {
+    const entry = (id: string, account: 'expense' | 'cash' | 'savings', amount: number, type: 'income' | 'expense' = 'expense'): Expense => ({ id, title: id, date: '2026-11-16', amount, type, account, category: 'Other', paymentMethod: 'Cash', createdAt: 1 });
+    const expenses = [entry('expense', 'expense', 100), entry('cash', 'cash', 200), entry('savings', 'savings', 300), entry('income', 'cash', 1000, 'income')];
+    const view = render(<ExpenseDashboard {...props} expenses={expenses} initialDate="2026-11-16" accountVisibility={{ cash: true, savings: true }} />);
+    expect(screen.getAllByText('Daily Spend')[0].nextElementSibling?.textContent).toContain('600.00');
+    expect(screen.getAllByText('Available Balance')[0].nextElementSibling?.textContent).toContain('400.00');
+    expect(screen.getAllByLabelText(/Target .* remaining/)[0]).toHaveTextContent('400.00');
+    view.rerender(<ExpenseDashboard {...props} expenses={expenses} initialDate="2026-11-16" accountVisibility={{ cash: false, savings: true }} />);
+    expect(screen.getAllByText('Daily Spend')[0].nextElementSibling?.textContent).toContain('400.00');
+    expect(screen.getAllByText('Available Balance')[0].nextElementSibling?.textContent).toContain('400.00');
   });
 
   it.each([
@@ -171,39 +193,37 @@ describe('Cumulative expense target balances', () => {
     const excluded: Expense[] = [
       { ...expenses[0], id: 'income', amount: 999, type: 'income' },
       { ...expenses[0], id: 'transfer', amount: 999, isTransfer: true },
-      { ...expenses[0], id: 'cash', amount: 999, account: 'cash' },
-      { ...expenses[0], id: 'savings', amount: 999, account: 'savings' },
     ];
     expenses[0].amount += 100;
     const view = render(<ExpenseDashboard {...props} expenses={[...expenses, ...excluded]} />);
     const expectBalance = (text: string) => {
       expect(screen.getByText(label).parentElement?.querySelector('strong')?.textContent).toBe(text);
     };
-    expectBalance('₹ 100.00 Over target');
+    expectBalance('â‚¹ 100.00 Over target');
 
     expenses[1] = { ...expenses[1], amount: target - 50 };
     view.rerender(<ExpenseDashboard {...props} expenses={[...expenses, ...excluded]} />);
-    expectBalance('₹ 50.00 Over target');
+    expectBalance('â‚¹ 50.00 Over target');
 
     expenses[2] = { ...expenses[2], amount: target - 120 };
     view.rerender(<ExpenseDashboard {...props} expenses={[...expenses, ...excluded]} />);
-    expectBalance('₹ 70.00 Saved');
+    expectBalance('â‚¹ 70.00 Saved');
 
     expenses[2] = { ...expenses[2], amount: target - 50 };
     view.rerender(<ExpenseDashboard {...props} expenses={[...expenses, ...excluded]} />);
-    expectBalance('₹ 0.00 On target');
+    expectBalance('â‚¹ 0.00 On target');
 
     // Missing periods contribute zero rather than an unused target as savings.
     view.rerender(<ExpenseDashboard {...props} expenses={[expenses[0]]} />);
-    expectBalance('₹ 100.00 Over target');
+    expectBalance('â‚¹ 100.00 Over target');
 
     view.rerender(<ExpenseDashboard {...props} expenses={[expenses[1]]} />);
-    expectBalance('₹ 50.00 Saved');
+    expectBalance('â‚¹ 50.00 Saved');
 
     view.rerender(<ExpenseDashboard {...props} expenses={excluded} />);
-    expectBalance('₹ 0.00 On target');
+    expectBalance('â‚¹ 0.00 On target');
 
     view.rerender(<ExpenseDashboard {...props} expenses={[]} />);
-    expectBalance('₹ 0.00 On target');
+    expectBalance('â‚¹ 0.00 On target');
   });
 });
